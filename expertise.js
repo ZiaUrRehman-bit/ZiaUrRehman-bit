@@ -114,7 +114,7 @@
       doms.map((d) => {
         const row = h("button", {
           class: "dom-row", type: "button",
-          "aria-label": d.name + ", " + d.level + ", " + plural(d.n, "project") + ", " + span(d.from, d.to) + ". Open in knowledge graph.",
+          "aria-label": d.name + ", " + d.level + ", " + plural(d.n, "project") + ", " + span(d.from, d.to) + ". Open in the sunburst.",
           onclick: () => { selectNode("d:" + d.id, true); document.getElementById("map").scrollIntoView({ behavior: "smooth" }); },
         },
           h("span", { class: "dom-name" }, d.name, h("span", { class: "dom-level" }, "· " + d.level)),
@@ -258,10 +258,10 @@
     b.textContent = t.hidden ? "Show table" : "Hide table";
   }));
 
-  // ------------------------------------------------------------ 04 knowledge graph
+  // ------------------------------------------------------------ 04 sunburst + explore panel
   const panel = document.getElementById("kgPanel");
   let selectedId = null;
-  let graph = null; // set when d3 is available
+  let graph = null; // the sunburst, set when d3 is available
 
   function projectLine(p, extraFiles) {
     const title = p.url ? h("a", { class: "p-title", href: p.url, target: "_blank", rel: "noopener" }, p.title + " ↗")
@@ -286,8 +286,8 @@
     hideTip();
     if (!id) {
       const top = [...DATA.domains].sort((a, b) => b.score - a.score).slice(0, 8);
-      panel.replaceChildren(h("span", { class: "p-kicker" }, "Explore"), h("h3", {}, "Select a node"),
-        h("p", {}, "Choose a field, domain or skill in the graph, or start from one of my strongest domains:"),
+      panel.replaceChildren(h("span", { class: "p-kicker" }, "Explore"), h("h3", {}, "Select an arc"),
+        h("p", {}, "Choose a field, domain or tool in the sunburst, or start from one of my strongest domains:"),
         h("div", { class: "chips", style: "margin-top:0.8rem" }, top.map((d) => chip(d.name, () => selectNode("d:" + d.id, true)))));
       return;
     }
@@ -340,7 +340,7 @@
     if (fromOutside && graph) graph.focusOn(id);
   }
 
-  // search (all domains and skills, also those not drawn in the graph)
+  // search (all domains and skills, also those not drawn in the sunburst)
   const opts = document.getElementById("kgOptions");
   const searchIndex = new Map();
   DATA.domains.forEach((d) => searchIndex.set(d.name.toLowerCase(), "d:" + d.id));
@@ -356,188 +356,280 @@
   });
   document.getElementById("kgReset").addEventListener("click", () => { search.value = ""; selectNode(null); if (graph) graph.reset(); });
 
+  // characteristic tools of a domain: used in its projects (in 2+ of them where possible) and
+  // ranked by count x rarity, so a tool used everywhere (scikit-learn) does not crowd out SHAP or MPI
+  function domainTools(d, k) {
+    const dp = new Set(d.projects), P = projects.length;
+    const used = DATA.skills.filter((s) => !s.low)
+      .map((s) => ({ s, c: s.projects.reduce((t, p) => t + (dp.has(p) ? 1 : 0), 0) })).filter((x) => x.c > 0);
+    const min = used.some((x) => x.c >= 2) ? 2 : 1;
+    return used.filter((x) => x.c >= min)
+      .sort((a, b) => b.c * Math.log(P / b.s.n) - a.c * Math.log(P / a.s.n) || b.c - a.c).slice(0, k)
+      .sort((a, b) => b.c - a.c);
+  }
+  const tint = (hex, t) => {
+    const n = parseInt(hex.slice(1), 16);
+    return "rgb(" + [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (255 - v) * t)).join(",") + ")";
+  };
+  const TINT = { field: 0.2, domain: 0.5, skill: 0.75 }; // ink text stays >= 4.9:1 on every ring
+  const FIELD_SHORT = { "Trustworthy & distributed AI": "Trustworthy AI", "Applied AI & data science": "Applied AI",
+    "Systems, software & security": "Systems & security", "Teaching & outreach": "Teaching", "Hardware & IoT": "Hardware",
+    "Computer vision": "Vision" };
+  const TOOL_SHORT = { "Socket programming": "Sockets", "Hugging Face Transformers": "HF Transformers", "Hugging Face Hub": "HF Hub" };
+  const scoreTotal = DATA.domains.reduce((t, d) => t + d.score, 0);
+  const pct = (v) => (v / scoreTotal >= 0.095 ? Math.round((v / scoreTotal) * 100) : ((v / scoreTotal) * 100).toFixed(1)) + "%";
+
+  // legend (doubles as field buttons) and table view
+  document.getElementById("sbLegend").replaceChildren(...FIELDS.map((f, i) =>
+    h("button", { type: "button", onclick: () => selectNode("f:" + i, true) }, h("i", { style: "background:" + tint(FIELD_HEX[i], TINT.field) }), f)));
+  document.getElementById("sbTable").replaceChildren(h("table", {},
+    h("thead", {}, h("tr", {}, ["Domain", "Field", "Level", "Score", "Share", "Characteristic tools (projects)"].map((c) => h("th", { scope: "col" }, c)))),
+    h("tbody", {}, FIELDS.flatMap((f) => DATA.domains.filter((d) => d.field === f).sort((a, b) => b.score - a.score).map((d) =>
+      h("tr", {}, h("th", { scope: "row" }, d.name), h("td", {}, f), h("td", {}, d.level), h("td", {}, d.score.toFixed(1)), h("td", {}, pct(d.score)),
+        h("td", { class: "sb-tools-cell" }, domainTools(d, 4).map((x) => x.s.name + " (" + x.c + ")").join(", ") || "—")))))));
+
   if (window.d3) {
     // measure labels with the real web fonts, but don't wait for them forever
     const ready = document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve();
-    ready.then(() => { graph = buildGraph(); if (selectedId) { graph.highlight(selectedId, true); graph.focusOn(selectedId); } });
+    ready.then(() => {
+      graph = buildSunburst();
+      if (selectedId) { graph.focusOn(selectedId); graph.highlight(); }
+      let rt, lastW = document.getElementById("sb").clientWidth;
+      window.addEventListener("resize", () => {
+        clearTimeout(rt);
+        rt = setTimeout(() => {
+          const w = document.getElementById("sb").clientWidth;
+          if (Math.abs(w - lastW) > 40) { lastW = w; graph = buildSunburst(graph.focusKey()); graph.highlight(); }
+        }, 200);
+      });
+    });
   }
-  else document.getElementById("kg").replaceWith(h("p", { class: "ex-lede" }, "The interactive graph needs D3, which did not load. The panel, charts and evidence table still work."));
+  else document.getElementById("sb").replaceWith(h("p", { class: "ex-lede" }, "The sunburst needs D3, which did not load. The panel, the table view, the charts and the evidence table still work."));
   renderPanel(null);
 
-  function buildGraph() {
+  function buildSunburst(startKey) {
     const d3 = window.d3;
-    const el = document.getElementById("kg");
-    const W = el.clientWidth || 800, H = el.clientHeight || 660;
-    // lay out in a space at least 880 wide (same shape as the stage) so labels have room; small screens get a zoomed-out home view
-    const LW = Math.max(W, 880), LH = Math.max(H, 600, (H * LW) / W), PAD = 12;
-    el.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    const nodes = [], links = [];
-    FIELDS.forEach((f, i) => nodes.push({ id: "f:" + i, type: "field", label: f, r: 12, fi: i }));
-    DATA.domains.forEach((d) => nodes.push({ id: "d:" + d.id, type: "domain", label: d.name, r: 5 + Math.sqrt(d.n) * 2.2,
-      fill: LEVEL_HEX[d.level], fi: fieldIndex(d.field) }));
-    DATA.domains.forEach((d) => links.push({ source: "f:" + fieldIndex(d.field), target: "d:" + d.id, kind: "field" }));
-    const skills = DATA.skills.filter((s) => !s.low && s.n >= 2).slice(0, 60);
-    const labelledSkills = new Set(skills.slice(0, 10).map((s) => s.name));
-    skills.forEach((s) => {
-      const ds = s.domains.filter((id) => domById.has(id)).slice(0, 3);
-      if (!ds.length) return;
-      nodes.push({ id: "s:" + s.name, type: "skill", label: s.name, r: 3 + Math.sqrt(s.n) * 1.1, fi: fieldIndex(domById.get(ds[0]).field) });
-      ds.forEach((id) => links.push({ source: "s:" + s.name, target: "d:" + id, kind: "skill" }));
-    });
-    const byId = new Map(nodes.map((n) => [n.id, n]));
-    const nbrs = new Map(nodes.map((n) => [n.id, new Set([n.id])]));
-    links.forEach((l) => { nbrs.get(l.source).add(l.target); nbrs.get(l.target).add(l.source); });
-    function baseLabelVisible(n) { return n.type !== "skill" || labelledSkills.has(n.label); }
+    const el = document.getElementById("sb");
+    const S = Math.round(Math.min(680, Math.max(300, el.clientWidth || 680)));
+    const R = S / 2 - 3, R0 = Math.max(44, S * 0.095);
+    el.setAttribute("viewBox", `${-S / 2} ${-S / 2} ${S} ${S}`);
+    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    // field anchors on an ellipse; labels point away from the centre so they don't cross it
-    const cx = LW / 2, cy = LH / 2, rx = LW * 0.3, ry = LH * 0.29;
-    const ang = (i) => -Math.PI / 2 + (2 * Math.PI * i) / FIELDS.length;
-    const anchor = (i) => ({ x: cx + rx * Math.cos(ang(i)), y: cy + ry * Math.sin(ang(i)) });
-    nodes.forEach((n) => {
-      const a = anchor(n.fi);
-      n.x = a.x + (Math.random() - 0.5) * 40; n.y = a.y + (Math.random() - 0.5) * 40;
-      n.side = Math.cos(ang(n.fi)) < -0.1 ? -1 : 1;
-    });
+    // fields > domains > main tools; arc size = evidence score (a domain's score is shared among its tools by project count)
+    const data = { key: "root", type: "root", name: "All fields", children: FIELDS.map((f, fi) => ({
+      key: "f:" + fi, ref: "f:" + fi, type: "field", name: f, fi,
+      children: DATA.domains.filter((d) => d.field === f).sort((a, b) => b.score - a.score).map((d) => {
+        const tools = domainTools(d, 4), tot = tools.reduce((t, x) => t + x.c, 0);
+        return { key: "d:" + d.id, ref: "d:" + d.id, type: "domain", name: d.name, fi, dom: d, v: tools.length ? 0 : d.score,
+          children: tools.length ? tools.map((x) => ({ key: "d:" + d.id + "|s:" + x.s.name, ref: "s:" + x.s.name, type: "skill",
+            name: x.s.name, fi, count: x.c, dom: d, v: (d.score * x.c) / tot })) : undefined };
+      }) })) };
+    const root = d3.hierarchy(data).sum((n) => n.v || 0);
+    d3.partition().size([2 * Math.PI, 3])(root);
+    const all = root.descendants().slice(1);
+    const byKey = new Map(root.descendants().map((n) => [n.data.key, n]));
 
-    const root = d3.select(el);
-    root.selectAll("*").remove();
-    const g = root.append("g");
-    const linkSel = g.append("g").selectAll("line").data(links).join("line")
-      .attr("class", (l) => "link" + (l.kind === "field" ? " field-link" : ""));
-    const nodeSel = g.append("g").selectAll("g").data(nodes).join("g")
-      .attr("class", (n) => "node " + n.type)
-      .attr("tabindex", (n) => (n.type === "skill" ? null : 0))
-      .attr("role", "button")
-      .attr("aria-label", (n) => n.label + (n.type === "domain" ? ", " + domById.get(n.id.slice(2)).level : n.type === "field" ? ", field" : ""));
-    const labelSel = g.append("g").selectAll("text").data(nodes).join("text")
-      .attr("class", (n) => "label " + n.type)
-      .attr("text-anchor", (n) => (n.type === "field" ? "middle" : n.side < 0 ? "end" : "start"))
-      .text((n) => n.label);
+    // geometry: rings for the levels below the focus share the space between the centre and the edge
+    const WEIGHT = { 1: 1.25, 2: 2.25, 3: 1.1 };
+    function rings(focus) {
+      const ks = []; for (let k = focus.depth + 1; k <= 3; k++) ks.push(k);
+      const tot = ks.reduce((t, k) => t + WEIGHT[k], 0), out = {};
+      let r = R0;
+      ks.forEach((k) => { const w = ((R - R0) * WEIGHT[k]) / tot; out[k] = [r, r + w]; r += w; });
+      return out;
+    }
+    function target(n, focus) {
+      const w = focus.x1 - focus.x0, clamp = (v) => Math.max(0, Math.min(1, v));
+      const rr = rings(focus)[n.depth];
+      return { a0: clamp((n.x0 - focus.x0) / w) * 2 * Math.PI, a1: clamp((n.x1 - focus.x0) / w) * 2 * Math.PI,
+        r0: rr ? rr[0] : R0, r1: rr ? rr[1] : R0 };
+    }
+    const shown = (g) => g.a1 - g.a0 > 1e-6 && g.r1 > g.r0;
+    // collapsed arcs (outside the focus) are hidden, not drawn as hairlines
+    function drawArc(node, n) { node.setAttribute("d", arc(n.cur)); node.style.visibility = n.cur.a1 - n.cur.a0 > 1e-4 && n.cur.r1 - n.cur.r0 > 0.5 ? "" : "hidden"; }
+    const arc = d3.arc().startAngle((g) => g.a0).endAngle((g) => g.a1).innerRadius((g) => g.r0).outerRadius((g) => g.r1).cornerRadius(3);
 
-    // measure the real label widths, then give every node a box (mark + visible label) for collision and bounds
-    labelSel.each(function (n) { n.tw = this.getComputedTextLength() || n.label.length * 6.5; });
-    nodes.forEach((n) => {
-      if (n.type === "field") {
-        const half = n.tw / 2 + 12;
-        n.box = [-half, half, -13, 13];
-      } else if (baseLabelVisible(n)) {
-        const reach = n.r + 4 + n.tw, hh = Math.max(n.r, 8);
-        n.box = n.side > 0 ? [-n.r, reach, -hh, hh] : [-reach, n.r, -hh, hh];
-      } else {
-        n.box = [-n.r, n.r, -n.r, n.r];
-      }
-    });
-    nodeSel.filter((n) => n.type === "field").append("rect")
-      .attr("x", (n) => n.box[0]).attr("y", -13).attr("width", (n) => n.box[1] - n.box[0]).attr("height", 26).attr("rx", 13);
-    nodeSel.filter((n) => n.type !== "field").append("circle").attr("r", (n) => n.r).attr("fill", (n) => n.fill || null);
-    nodeSel.filter((n) => n.type !== "field").append("circle").attr("class", "hit").attr("r", (n) => Math.max(n.r + 6, 12)); // bigger hit target
+    const svgSel = d3.select(el);
+    svgSel.selectAll("*").remove();
+    const defs = svgSel.append("defs");
+    const gArcs = svgSel.append("g");
+    const gLabels = svgSel.append("g").attr("pointer-events", "none");
+    const centre = svgSel.append("g").attr("class", "sb-centre").attr("tabindex", 0).attr("role", "button");
+    const cDisc = centre.append("circle").attr("r", R0 - 4);
+    const cText = centre.append("text").attr("class", "sb-c-title");
+    const cSub = centre.append("text").attr("class", "sb-c-sub");
+    const meas = svgSel.append("text").attr("visibility", "hidden").attr("aria-hidden", "true");
+    const widths = new Map();
+    const tw = (str, cls) => {
+      const k = cls + "|" + str;
+      if (!widths.has(k)) { meas.attr("class", cls).text(str); widths.set(k, meas.node().getComputedTextLength()); }
+      return widths.get(k);
+    };
 
-    // keeps label boxes from overlapping: push apart along the axis of least overlap
-    function boxCollide(gap) {
-      let ns = [];
-      function force() {
-        for (let i = 0; i < ns.length; i++) {
-          const a = ns[i], ab = a.box;
-          for (let j = i + 1; j < ns.length; j++) {
-            const b = ns[j], bb = b.box;
-            const ox = Math.min(a.x + ab[1], b.x + bb[1]) - Math.max(a.x + ab[0], b.x + bb[0]) + gap;
-            if (ox <= 0) continue;
-            const oy = Math.min(a.y + ab[3], b.y + bb[3]) - Math.max(a.y + ab[2], b.y + bb[2]) + gap;
-            if (oy <= 0) continue;
-            const wa = a.type === "field" ? 0.15 : 1, wb = b.type === "field" ? 0.15 : 1, k = 0.5 / (wa + wb);
-            if (oy <= ox) {
-              const dir = a.y + (ab[2] + ab[3]) / 2 <= b.y + (bb[2] + bb[3]) / 2 ? -1 : 1;
-              a.vy += dir * oy * k * wa; b.vy -= dir * oy * k * wb;
-            } else {
-              const dir = a.x + (ab[0] + ab[1]) / 2 <= b.x + (bb[0] + bb[1]) / 2 ? -1 : 1;
-              a.vx += dir * ox * k * wa; b.vx -= dir * ox * k * wb;
-            }
+    let focus = (startKey && byKey.get(startKey)) || root;
+    all.forEach((n) => { n.cur = target(n, focus); });
+    const path = gArcs.selectAll("path").data(all).join("path")
+      .attr("class", (n) => "sb-arc " + n.data.type)
+      .attr("fill", (n) => tint(FIELD_HEX[n.data.fi], TINT[n.data.type]))
+      .each(function (n) { drawArc(this, n); })
+      .attr("aria-label", (n) => n.data.type === "field" ? n.data.name + ", field, " + pct(n.value) + " of all evidence"
+        : n.data.type === "domain" ? n.data.name + ", " + n.data.dom.level + ", " + plural(n.data.dom.n, "project") : n.data.name);
+
+    // tooltip + emphasis: hovering an arc keeps its path to the centre and everything outside it
+    let hoverOn = null;
+    function tipParts(n) {
+      const t = n.data;
+      if (t.type === "field") return [tValue(t.name), tLabel(plural(n.children.length, "domain") + " · " + pct(n.value) + " of all evidence"), tNote("Select to zoom in")];
+      if (t.type === "domain") return [tValue(t.name), tLabel(t.dom.level + " · " + plural(t.dom.n, "project") + " · " + span(t.dom.from, t.dom.to)),
+        tNote(pct(n.value) + " of all evidence · select to zoom in")];
+      return [tValue(t.name), tLabel("Used in " + t.count + " of " + plural(t.dom.n, "project") + " in " + t.dom.name), tNote("Select for evidence")];
+    }
+    function paint() {
+      const src = hoverOn ? [hoverOn] : selectedId ? all.filter((n) => n.data.ref === selectedId) : [];
+      const lit = new Set();
+      src.forEach((n) => { n.ancestors().forEach((a) => lit.add(a)); n.descendants().forEach((a) => lit.add(a)); });
+      const dim = (n) => src.length > 0 && !lit.has(n);
+      path.classed("dim", dim);
+      gLabels.selectAll("text").classed("dim", dim);
+    }
+    function activate(n) {
+      if (n.data.type === "skill") { selectNode(n.data.ref); return; }
+      zoomTo(n);
+      selectNode(n.data.ref);
+    }
+    path.on("pointerenter", (e, n) => { hoverOn = n; paint(); })
+      .on("pointermove", (e, n) => showTip(e, tipParts(n)))
+      .on("pointerleave", () => { hoverOn = null; hideTip(); paint(); })
+      .on("focus", (e, n) => { hoverOn = n; paint(); showTip(e, tipParts(n)); })
+      .on("blur", () => { hoverOn = null; hideTip(); paint(); })
+      .on("click", (e, n) => activate(n))
+      .on("keydown", (e, n) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); activate(n); } });
+    function zoomOut() {
+      if (focus === root) return;
+      const p = focus.parent;
+      zoomTo(p);
+      selectNode(p === root ? null : p.data.ref);
+    }
+    centre.on("click", zoomOut).on("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); zoomOut(); } });
+
+    // labels: curved along the arc for fields, radial for domains and tools; only where they fit
+    // one line if it fits, else the most balanced two-line split
+    function lines(str, cls, room) {
+      if (tw(str, cls) <= room) return [str];
+      let best = null, bestW = Infinity;
+      [...str.matchAll(/ /g)].forEach((m) => {
+        const two = [str.slice(0, m.index), str.slice(m.index + 1)], w = Math.max(tw(two[0], cls), tw(two[1], cls));
+        if (w < bestW) { best = two; bestW = w; }
+      });
+      return best && bestW <= room ? best : null;
+    }
+    function truncate(str, cls, room) {
+      for (let k = str.length - 1; k >= 6; k--) { const s = str.slice(0, k).trimEnd() + "…"; if (tw(s, cls) <= room) return s; }
+      return null;
+    }
+    const FONT = { field: 12, domain: 11, skill: 10 };
+    function drawLabels() {
+      gLabels.selectAll("*").remove();
+      defs.selectAll("*").remove();
+      all.forEach((n, i) => {
+        const g = target(n, focus);
+        if (!shown(g)) return;
+        const type = n.data.type, big = type === "skill" && focus.depth === 2;
+        const cls = "sb-label " + type + (big ? " big" : ""), fs = big ? 15 : FONT[type];
+        const thick = g.r1 - g.r0, rm = (g.r0 + g.r1) / 2, am = (g.a0 + g.a1) / 2, sweep = g.a1 - g.a0;
+        const names = type === "field" ? [n.data.name, FIELD_SHORT[n.data.name]].filter(Boolean)
+          : type === "skill" ? [TOOL_SHORT[n.data.name] || n.data.name.replace(/\s*\(.*\)$/, "")] : [n.data.name];
+        if (type === "field" && thick >= fs + 8) { // curved
+          for (const name of names) {
+            // centred in the ring if it fits there, otherwise as far out as the ring allows
+            const need = tw(name, cls) + 12, rc = Math.max(rm, need / sweep);
+            if (rc > g.r1 - fs * 0.8) continue;
+            const bottom = am > Math.PI / 2 && am < (3 * Math.PI) / 2;
+            const r = bottom ? rc + fs * 0.35 : rc - fs * 0.35;
+            const pt = (a) => [r * Math.sin(a), -r * Math.cos(a)].map((v) => v.toFixed(2)).join(" ");
+            const id = "sbp" + i;
+            defs.append("path").attr("id", id).attr("d", bottom
+              ? `M${pt(g.a1)} A${r} ${r} 0 ${sweep > Math.PI ? 1 : 0} 0 ${pt(g.a0)}`
+              : `M${pt(g.a0)} A${r} ${r} 0 ${sweep > Math.PI ? 1 : 0} 1 ${pt(g.a1)}`);
+            gLabels.append("text").datum(n).attr("class", cls).append("textPath").attr("href", "#" + id)
+              .attr("startOffset", "50%").attr("text-anchor", "middle").text(name);
+            return;
           }
         }
-      }
-      force.initialize = (all) => { ns = all.filter((n) => n.type !== "skill" || baseLabelVisible(n)); };
-      return force;
+        if (big) { // zoomed into one domain: horizontal name + usage, if the box sits inside the wedge
+          const sub = n.data.count + " of " + plural(n.data.dom.n, "project"), name = n.data.name;
+          const w = Math.max(tw(name, cls), tw(sub, "sb-label skill sb-count")) + 8, x = rm * Math.sin(am), y = -rm * Math.cos(am);
+          const inside = [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]].every(([sx, sy]) => {
+            const px = x + (sx * w) / 2, py = y + sy * 19, r = Math.hypot(px, py);
+            let a = Math.atan2(px, -py); if (a < 0) a += 2 * Math.PI;
+            return r >= g.r0 + 4 && r <= g.r1 - 4 && (sweep > 2 * Math.PI - 1e-3 || (a >= g.a0 && a <= g.a1));
+          });
+          if (inside) {
+            const t = gLabels.append("text").datum(n).attr("class", cls).attr("text-anchor", "middle").attr("transform", `translate(${x.toFixed(2)},${y.toFixed(2)})`);
+            t.append("tspan").attr("x", 0).attr("dy", "-0.2em").text(name);
+            t.append("tspan").attr("class", "sb-count").attr("x", 0).attr("dy", "1.45em").text(sub);
+            return;
+          }
+        }
+        const room = thick - 12;
+        // the arc must be wide enough for the lines at the text's inner end
+        const fits = (ls) => sweep * (rm - Math.max(...ls.map((l) => tw(l, cls))) / 2) >= ls.length * fs * 1.15 + 2;
+        let txt = null;
+        for (const name of names) {
+          const ls = lines(name, cls, room);
+          if (ls && fits(ls)) { txt = ls; break; }
+        }
+        if (!txt && type !== "field") {
+          const t = truncate(names[names.length - 1], cls, room);
+          if (t && fits([t])) txt = [t];
+        }
+        if (!txt) return;
+        const deg = (am * 180) / Math.PI;
+        const t = gLabels.append("text").datum(n).attr("class", cls)
+          .attr("transform", `rotate(${(deg - 90).toFixed(2)}) translate(${rm.toFixed(2)},0) rotate(${deg < 180 ? 0 : 180})`)
+          .attr("text-anchor", "middle");
+        txt.forEach((s, j) => t.append("tspan").attr("x", 0).attr("dy", j === 0 ? (txt.length === 1 ? "0.35em" : "-0.25em") : "1.2em").text(s));
+      });
+      // centre: what is in focus, and the way back out
+      const title = focus === root ? "All fields" : focus.data.name, words = title.split(" "), maxW = 2 * R0 - 22, out = [];
+      words.forEach((w) => { const last = out[out.length - 1]; if (last && tw(last + " " + w, "sb-c-title") <= maxW) out[out.length - 1] = last + " " + w; else out.push(w); });
+      const nl = Math.min(out.length, 4), y0 = -((nl - 1) * 18 + 18) / 2 + 5;
+      cText.selectAll("*").remove();
+      out.slice(0, 4).forEach((s, j) => cText.append("tspan").attr("x", 0).attr("y", y0 + j * 18).text(s));
+      cSub.attr("x", 0).attr("y", y0 + (nl - 1) * 18 + 20).text(focus === root ? "select an arc" : "↑ zoom out");
+      cDisc.attr("fill", focus === root ? "#f5f8fd" : tint(FIELD_HEX[focus.data.fi], 0.88));
+      centre.attr("aria-label", focus === root ? "All fields" : "Zoom out from " + focus.data.name).style("cursor", focus === root ? "default" : null);
+      path.attr("tabindex", (n) => (n.data.type !== "skill" && shown(target(n, focus)) ? 0 : null))
+        .attr("aria-hidden", (n) => (shown(target(n, focus)) ? null : "true"));
+      gLabels.interrupt().style("opacity", 0).transition().duration(reduce ? 0 : 200).style("opacity", 1);
+      paint();
     }
-    // keeps every box inside the layout area
-    function bounds() {
-      let ns = [];
-      function force() {
-        ns.forEach((n) => {
-          const x0 = PAD - n.box[0], x1 = LW - PAD - n.box[1], y0 = PAD - n.box[2], y1 = LH - PAD - n.box[3];
-          if (n.x + n.vx < x0) n.vx = x0 - n.x; else if (n.x + n.vx > x1) n.vx = x1 - n.x;
-          if (n.y + n.vy < y0) n.vy = y0 - n.y; else if (n.y + n.vy > y1) n.vy = y1 - n.y;
-        });
-      }
-      force.initialize = (all) => { ns = all; };
-      return force;
+
+    let token = 0;
+    function zoomTo(p) {
+      if (!p || p === focus) return;
+      focus = p;
+      const my = ++token, dur = reduce ? 0 : 650;
+      gLabels.interrupt().style("opacity", 0);
+      if (!dur) { all.forEach((n) => { n.cur = target(n, p); }); path.each(function (n) { drawArc(this, n); }); drawLabels(); return; }
+      path.transition().duration(dur).ease(d3.easeCubicInOut).tween("arc", function (n) {
+        const i = d3.interpolate(n.cur, target(n, p));
+        return (t) => { n.cur = i(t); drawArc(this, n); };
+      });
+      setTimeout(() => { if (my === token) drawLabels(); }, dur + 20);
     }
-
-    const sim = d3.forceSimulation(nodes)
-      .force("link", d3.forceLink(links).id((n) => n.id).distance((l) => (l.kind === "field" ? 70 : 50)).strength((l) => (l.kind === "field" ? 0.4 : 0.1)))
-      .force("charge", d3.forceManyBody().distanceMax(280).strength((n) => (n.type === "field" ? -380 : n.type === "domain" ? -150 : -30)))
-      .force("collide", d3.forceCollide().radius((n) => n.r + (n.type === "skill" ? 2 : 4)))
-      .force("x", d3.forceX((n) => anchor(n.fi).x).strength((n) => (n.type === "field" ? 0.5 : n.type === "domain" ? 0.07 : 0.05)))
-      .force("y", d3.forceY((n) => anchor(n.fi).y).strength((n) => (n.type === "field" ? 0.5 : n.type === "domain" ? 0.07 : 0.05)))
-      .force("boxes", boxCollide(3))
-      .force("bounds", bounds())
-      .stop();
-    for (let i = 0; i < 420; i++) sim.tick();
-
-    function place() {
-      linkSel.attr("x1", (l) => l.source.x).attr("y1", (l) => l.source.y).attr("x2", (l) => l.target.x).attr("y2", (l) => l.target.y);
-      nodeSel.attr("transform", (n) => `translate(${n.x},${n.y})`);
-      labelSel.attr("x", (n) => (n.type === "field" ? n.x : n.x + n.side * (n.r + 4))).attr("y", (n) => (n.type === "field" ? n.y + 5 : n.y + 4));
-    }
-    place();
-    sim.on("tick", place);
-
-    function highlight(id, sticky) {
-      if (!id || !byId.has(id)) {
-        nodeSel.classed("faded", false).classed("selected", false);
-        linkSel.classed("faded", false).classed("lit", false);
-        labelSel.classed("faded", false).style("display", (n) => (baseLabelVisible(n) ? null : "none"));
-        return;
-      }
-      const nb = nbrs.get(id);
-      nodeSel.classed("faded", (n) => !nb.has(n.id)).classed("selected", (n) => sticky && n.id === id);
-      linkSel.classed("faded", (l) => l.source.id !== id && l.target.id !== id).classed("lit", (l) => l.source.id === id || l.target.id === id);
-      labelSel.classed("faded", (n) => !nb.has(n.id)).style("display", (n) => (nb.has(n.id) || baseLabelVisible(n) ? null : "none"));
-    }
-    highlight(null);
-
-    nodeSel
-      .on("pointerenter", (e, n) => {
-        highlight(n.id, false);
-        const d = n.type === "domain" ? domById.get(n.id.slice(2)) : null;
-        const s = n.type === "skill" ? skillByName.get(n.label) : null;
-        showTip(e, [tValue(n.label), d ? tLabel(d.level + " · " + plural(d.n, "project")) : s ? tLabel(plural(s.n, "project") + " · " + span(s.years[0], s.years[s.years.length - 1])) : tLabel("Field"), tNote("Select for evidence")]);
-      })
-      .on("pointermove", (e, n) => showTip(e, [...tip.childNodes]))
-      .on("pointerleave", () => { hideTip(); highlight(selectedId, true); })
-      .on("click", (e, n) => { e.stopPropagation(); selectNode(n.id); })
-      .on("keydown", (e, n) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectNode(n.id); } });
-
-    nodeSel.call(d3.drag()
-      .on("start", (e, n) => { if (!e.active) sim.alphaTarget(0.2).restart(); n.fx = n.x; n.fy = n.y; })
-      .on("drag", (e, n) => { n.fx = e.x; n.fy = e.y; })
-      .on("end", (e, n) => { if (!e.active) sim.alphaTarget(0); n.fx = null; n.fy = null; }));
-
-    // home view: the whole layout area, centred, never enlarged
-    const hk = Math.min(1, W / LW, H / LH);
-    const home = d3.zoomIdentity.translate((W - LW * hk) / 2, (H - LH * hk) / 2).scale(hk);
-    const zoom = d3.zoom().scaleExtent([Math.min(0.5, hk), 3.5]).on("zoom", (e) => g.attr("transform", e.transform));
-    root.call(zoom).on("dblclick.zoom", null);
-    root.call(zoom.transform, home);
-    root.on("click", () => selectNode(null));
+    drawLabels();
 
     return {
-      highlight,
-      reset() { root.transition().duration(500).call(zoom.transform, home); highlight(null); },
+      highlight() { paint(); },
+      reset() { hoverOn = null; zoomTo(root); paint(); },
+      focusKey() { return focus.data.key; },
       focusOn(id) {
-        const n = byId.get(id);
-        if (!n) return;
-        const k = Math.max(1.4, hk * 1.6);
-        root.transition().duration(600).call(zoom.transform, d3.zoomIdentity.translate(W / 2 - n.x * k, H / 2 - n.y * k).scale(k));
+        const n = byKey.get(id);
+        if (n) { zoomTo(n); return; }
+        // a tool: stay if it is visible here, otherwise go back to the whole picture
+        const here = all.some((m) => m.data.ref === id && shown(target(m, focus)));
+        if (!here) zoomTo(root);
       },
     };
   }

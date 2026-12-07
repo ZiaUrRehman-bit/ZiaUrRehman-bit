@@ -50,7 +50,7 @@
     Each claim on this page points back to the work behind it.
   </p>
   <div class="ex-jump">
-    <a href="#domains">Domains</a><a href="#trajectory">Trajectory</a><a href="#map">Knowledge graph</a><a href="#evidence">Evidence</a>
+    <a href="#domains">Domains</a><a href="#trajectory">Trajectory</a><a href="#map">Sunburst</a><a href="#evidence">Evidence</a>
   </div>
 </header>
 
@@ -72,7 +72,7 @@
   <p class="ex-lede">
     Bar length is an evidence score: how many projects sit in the domain, how central the domain is to each,
     how substantial the work is (research, products and packages weigh more than exercises) and how much I committed.
-    Select a domain to open it in the knowledge graph.
+    Select a domain to open it in the sunburst.
   </p>
   <div class="level-key" id="levelKey" aria-label="Level key"></div>
   <div class="domain-fields" id="domainList"></div>
@@ -114,29 +114,27 @@
   </div>
 </section>
 
-<!-- 04 Knowledge graph -->
+<!-- 04 Sunburst -->
 <section class="section ex-section" id="map" aria-labelledby="mapTitle">
   <div class="section-head">
     <span class="section-num">04</span>
-    <h2 class="section-title" id="mapTitle">Knowledge graph<span class="title-stop">.</span></h2>
+    <h2 class="section-title" id="mapTitle">Expertise sunburst<span class="title-stop">.</span></h2>
   </div>
-  <p class="ex-lede">Fields hold domains; domains connect to the tools I used in them. Hover to trace a neighbourhood, select a node for its evidence, drag to rearrange, scroll to zoom.</p>
+  <p class="ex-lede">The inner ring holds the six fields, the middle ring the domains inside each field, and the outer ring the tools I used most in each domain. Arc size follows the evidence score. Select an arc to zoom in and see its evidence; select the centre to zoom back out.</p>
   <div class="kg-wrap">
     <div class="kg-stage viz-card">
       <div class="kg-tools">
         <label class="kg-search">
-          <span class="visually-hidden">Find a domain or skill</span>
-          <input type="search" id="kgSearch" list="kgOptions" placeholder="Find a domain or skill…" autocomplete="off" />
+          <span class="visually-hidden">Find a domain or tool</span>
+          <input type="search" id="kgSearch" list="kgOptions" placeholder="Find a domain or tool…" autocomplete="off" />
           <datalist id="kgOptions"></datalist>
         </label>
         <button type="button" class="viz-toggle" id="kgReset">Reset view</button>
+        <button type="button" class="viz-toggle" data-target="sbTable" aria-expanded="false">Show table</button>
       </div>
-      <svg id="kg" role="img" aria-label="Knowledge graph of fields, domains and skills"></svg>
-      <div class="kg-legend" aria-hidden="true">
-        <span><i class="kg-dot field"></i>Field</span>
-        <span><i class="kg-dot domain"></i>Domain (shade = level)</span>
-        <span><i class="kg-dot skill"></i>Skill / tool (size = projects)</span>
-      </div>
+      <div class="viz-legend sb-legend" id="sbLegend"></div>
+      <svg id="sb" role="group" aria-label="Sunburst of fields, domains and main tools, sized by evidence score"></svg>
+      <div class="viz-table" id="sbTable" hidden></div>
     </div>
     <aside class="kg-panel" id="kgPanel" aria-live="polite"></aside>
   </div>

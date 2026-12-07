@@ -139,7 +139,7 @@
 .heat-row-label { fill: var(--ink) !important; font-size: 12px; }
 .heat-group-label { fill: var(--ink-soft) !important; font-family: var(--mono) !important; font-size: 10px !important; letter-spacing: 0.08em; text-transform: uppercase; }
 
-/* Knowledge graph */
+/* Sunburst + explore panel */
 .kg-wrap { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(280px, 1fr); gap: 1.4rem; align-items: start; }
 @media (max-width: 1100px) { .kg-wrap { grid-template-columns: 1fr; } }
 .kg-stage { padding: 0.9rem; margin: 0; position: relative; }
@@ -150,30 +150,28 @@
   border-radius: var(--r-sm); background: var(--surface-1); color: var(--ink);
 }
 .kg-search input:focus, .ev-filters input:focus, .ev-filters select:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
-#kg { width: 100%; height: 660px; display: block; background: var(--surface-1); border-radius: var(--r-sm); cursor: grab; touch-action: none; }
-#kg:active { cursor: grabbing; }
-#kg .link { stroke: #c9d3e0; stroke-width: 1; }
-#kg .link.field-link { stroke: #aebbd0; stroke-width: 1.4; }
-#kg .node { cursor: pointer; }
-#kg .node circle { stroke: var(--surface-1); stroke-width: 2; }
-#kg .node.field rect { fill: var(--ink); stroke: var(--surface-1); stroke-width: 2; }
-#kg .node .hit { fill: transparent; stroke: none; }
-#kg .node.skill circle:not(.hit) { fill: #9aa7b8; }
-#kg .label { font-family: var(--sans); pointer-events: none; fill: var(--ink); paint-order: stroke; stroke: rgba(255,255,255,0.92); stroke-width: 3px; stroke-linejoin: round; }
-#kg .label.field { font-family: var(--serif); font-size: 14px; font-weight: 500; fill: #fff; stroke: none; }
-#kg .label.domain { font-size: 11.5px; }
-#kg .label.skill { font-size: 10.5px; fill: var(--ink-soft); }
-#kg .faded { opacity: 0.12; }
-#kg .link.lit { stroke: var(--accent); stroke-width: 1.6; opacity: 0.9; }
-#kg .node.selected circle:not(.hit), #kg .node.selected rect { stroke: var(--accent); stroke-width: 3; }
-#kg .node:focus { outline: none; }
-#kg .node:focus circle:not(.hit), #kg .node:focus rect { stroke: var(--accent); stroke-width: 3; }
-.kg-legend { display: flex; flex-wrap: wrap; gap: 1rem; font-size: 0.78rem; color: var(--ink-soft); margin-top: 0.6rem; }
-.kg-legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
-.kg-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
-.kg-dot.field { background: var(--ink); width: 20px; height: 11px; border-radius: 6px; }
-.kg-dot.domain { background: linear-gradient(90deg, var(--lv-familiar), var(--lv-expert)); }
-.kg-dot.skill { background: #9aa7b8; width: 9px; height: 9px; }
+#sb { width: 100%; max-width: 680px; height: auto; aspect-ratio: 1 / 1; display: block; margin: 0.4rem auto 0; }
+#sb .sb-arc { stroke: var(--surface-1); stroke-width: 2; cursor: pointer; transition: opacity 0.2s ease; }
+#sb .sb-arc:focus { outline: none; stroke: var(--ink); stroke-width: 2; }
+#sb .dim { opacity: 0.25; }
+#sb .sb-label { font-family: var(--sans); fill: var(--ink); transition: opacity 0.2s ease; }
+#sb .sb-label.field { font-size: 12px; font-weight: 600; letter-spacing: 0.01em; }
+#sb .sb-label.domain { font-size: 11px; font-weight: 500; }
+#sb .sb-label.skill { font-size: 10px; }
+#sb .sb-label.skill.big { font-size: 15px; font-weight: 500; }
+#sb .sb-count { font-size: 11px; font-weight: 400; fill: var(--ink-soft); }
+#sb .sb-centre { cursor: pointer; }
+#sb .sb-centre circle { stroke: var(--line); stroke-width: 1; }
+#sb .sb-centre:focus { outline: none; }
+#sb .sb-centre:focus circle { stroke: var(--accent); stroke-width: 2; }
+#sb .sb-c-title { font-family: var(--serif); font-size: 15px; fill: var(--ink); text-anchor: middle; }
+#sb .sb-c-sub { font-family: var(--mono); font-size: 9.5px; fill: var(--ink-soft); text-anchor: middle; letter-spacing: 0.06em; text-transform: uppercase; }
+.sb-legend { gap: 0.3rem 0.6rem; }
+.sb-legend button { display: inline-flex; align-items: center; gap: 0.4rem; background: none; border: 0; padding: 0.2rem 0.35rem;
+  font: inherit; color: inherit; cursor: pointer; border-radius: var(--r-sm); }
+.sb-legend button:hover, .sb-legend button:focus-visible { color: var(--ink); background: var(--accent-soft); outline: none; }
+#sbTable th:nth-child(-n+3), #sbTable td:nth-child(-n+3), #sbTable th:last-child, #sbTable td:last-child { text-align: left; }
+.sb-tools-cell { min-width: 16rem; }
 
 .kg-panel {
   background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--r-md); padding: 1.4rem 1.4rem 1.2rem;

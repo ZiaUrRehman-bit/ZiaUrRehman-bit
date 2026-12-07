@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Expertise map — Zia Ur Rehman</title>
+<meta name="description" content="An evidence-based map of Zia Ur Rehman's expertise, built from every GitHub repository since 2021: fields, domains, skills and the projects that prove them." />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>Z</text></svg>" />
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,300..900,0..100&family=JetBrains+Mono:wght@400;500&family=Inter+Tight:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="style_final.css" />
+<link rel="stylesheet" href="expertise.css" />
+</head>
+<body>
+
+<div class="grain" aria-hidden="true"></div>
+<div class="cursor-glow" id="cursorGlow" aria-hidden="true"></div>
+
+<nav class="nav">
+  <a href="index.html#top" class="nav-logo">
+    <span class="logo-mark">ZR</span>
+    <span class="logo-dot"></span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="index.html#about">About</a></li>
+    <li><a href="index.html#research">Research</a></li>
+    <li><a href="index.html#publications">Publications</a></li>
+    <li><a href="index.html#projects">Projects</a></li>
+    <li><a href="expertise.html" class="is-current" aria-current="page">Expertise</a></li>
+    <li><a href="index.html#contact">Contact</a></li>
+  </ul>
+  <a href="assets/Zia_Ur_Rehman_CV.pdf" target="_blank" rel="noopener" class="nav-cv">
+    CV <span class="arrow">↗</span>
+  </a>
+</nav>
+
+<!-- Hero -->
+<header class="ex-hero" id="top">
+  <div class="hero-meta">
+    <span class="status-dot"></span>
+    <span id="heroMeta">Built from my GitHub repositories</span>
+  </div>
+  <h1 class="ex-title">Expertise <span class="italic">map.</span></h1>
+  <p class="hero-sub">
+    Every repository I have pushed since 2021 — public and private — read for its code, dependencies,
+    notebooks and papers, then organised into <em>fields</em>, <em>domains</em> and <em>skills</em>.
+    Each claim on this page points back to the work behind it.
+  </p>
+  <div class="ex-jump">
+    <a href="#domains">Domains</a><a href="#trajectory">Trajectory</a><a href="#map">Knowledge graph</a><a href="#evidence">Evidence</a><a href="#method">Method</a>
+  </div>
+</header>
+
+<!-- 01 Overview -->
+<section class="section ex-section" id="overview" aria-labelledby="overviewTitle">
+  <div class="section-head">
+    <span class="section-num">01</span>
+    <h2 class="section-title" id="overviewTitle">At a glance<span class="title-stop">.</span></h2>
+  </div>
+  <div class="kpi-row" id="kpis"></div>
+</section>
+
+<!-- 02 Domains -->
+<section class="section ex-section" id="domains" aria-labelledby="domainsTitle">
+  <div class="section-head">
+    <span class="section-num">02</span>
+    <h2 class="section-title" id="domainsTitle">Expertise by domain<span class="title-stop">.</span></h2>
+  </div>
+  <p class="ex-lede">
+    Bar length is an evidence score: how many projects sit in the domain, how central the domain is to each,
+    how substantial the work is (research, products and packages weigh more than exercises) and how much I committed.
+    Select a domain to open it in the knowledge graph.
+  </p>
+  <div class="level-key" id="levelKey" aria-label="Level key"></div>
+  <div class="domain-fields" id="domainList"></div>
+</section>
+
+<!-- 03 Trajectory -->
+<section class="section ex-section" id="trajectory" aria-labelledby="trajTitle">
+  <div class="section-head">
+    <span class="section-num">03</span>
+    <h2 class="section-title" id="trajTitle">How my focus shifted<span class="title-stop">.</span></h2>
+  </div>
+
+  <div class="viz-card">
+    <div class="viz-head">
+      <div>
+        <h3 class="viz-title">Active projects per year, by field</h3>
+        <p class="viz-sub">Each project counts once per year I committed to it, under the field of its main domain.</p>
+      </div>
+      <button class="viz-toggle" type="button" data-target="fieldTable" aria-expanded="false">Show table</button>
+    </div>
+    <div class="viz-legend" id="fieldLegend"></div>
+    <div class="viz-body" id="fieldChart" role="img"></div>
+    <div class="viz-table" id="fieldTable" hidden></div>
+  </div>
+
+  <ol class="eras" id="eras"></ol>
+
+  <div class="viz-card">
+    <div class="viz-head">
+      <div>
+        <h3 class="viz-title">Domain activity, year by year</h3>
+        <p class="viz-sub">Darker cells mean more active projects in that domain that year.</p>
+      </div>
+      <button class="viz-toggle" type="button" data-target="heatTable" aria-expanded="false">Show table</button>
+    </div>
+    <div class="heat-key" id="heatKey"></div>
+    <div class="viz-body heat-scroll" id="heatmap" role="img"></div>
+    <div class="viz-table" id="heatTable" hidden></div>
+  </div>
+</section>
+
+<!-- 04 Knowledge graph -->
+<section class="section ex-section" id="map" aria-labelledby="mapTitle">
+  <div class="section-head">
+    <span class="section-num">04</span>
+    <h2 class="section-title" id="mapTitle">Knowledge graph<span class="title-stop">.</span></h2>
+  </div>
+  <p class="ex-lede">Fields hold domains; domains connect to the tools I used in them. Hover to trace a neighbourhood, select a node for its evidence, drag to rearrange, scroll to zoom.</p>
+  <div class="kg-wrap">
+    <div class="kg-stage viz-card">
+      <div class="kg-tools">
+        <label class="kg-search">
+          <span class="visually-hidden">Find a domain or skill</span>
+          <input type="search" id="kgSearch" list="kgOptions" placeholder="Find a domain or skill…" autocomplete="off" />
+          <datalist id="kgOptions"></datalist>
+        </label>
+        <button type="button" class="viz-toggle" id="kgReset">Reset view</button>
+      </div>
+      <svg id="kg" role="img" aria-label="Knowledge graph of fields, domains and skills"></svg>
+      <div class="kg-legend" aria-hidden="true">
+        <span><i class="kg-dot field"></i>Field</span>
+        <span><i class="kg-dot domain"></i>Domain (shade = level)</span>
+        <span><i class="kg-dot skill"></i>Skill / tool (size = projects)</span>
+      </div>
+    </div>
+    <aside class="kg-panel" id="kgPanel" aria-live="polite"></aside>
+  </div>
+</section>
+
+<!-- 05 Evidence -->
+<section class="section ex-section" id="evidence" aria-labelledby="evTitle">
+  <div class="section-head">
+    <span class="section-num">05</span>
+    <h2 class="section-title" id="evTitle">Evidence<span class="title-stop">.</span></h2>
+  </div>
+  <div class="projects-grid" id="flagships"></div>
+
+  <div class="ev-filters">
+    <label><span>Domain</span><select id="evDomain"><option value="">All domains</option></select></label>
+    <label class="ev-grow"><span>Search</span><input type="search" id="evSearch" placeholder="Project, tool or keyword" /></label>
+    <label class="ev-check"><input type="checkbox" id="evPrivate" checked /> <span>Include private projects</span></label>
+  </div>
+  <p class="ev-count" id="evCount" aria-live="polite"></p>
+  <div class="ev-table-wrap">
+    <table class="ev-table" id="evTable">
+      <thead><tr><th scope="col">Years</th><th scope="col">Project</th><th scope="col">Domains</th><th scope="col">Tools</th><th scope="col">Evidence</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <button type="button" class="btn-ghost ev-more" id="evMore" hidden>Show all</button>
+</section>
+
+<!-- 06 Method -->
+<section class="section ex-section" id="method" aria-labelledby="methodTitle">
+  <div class="section-head">
+    <span class="section-num">06</span>
+    <h2 class="section-title" id="methodTitle">How this was built<span class="title-stop">.</span></h2>
+  </div>
+  <div class="method-grid">
+    <div class="method-step"><span class="card-num">i.</span><h3>Collect</h3><p>Every repository I own or collaborate on was read through the GitHub API: languages, README, dependency files, imports in code and notebooks, LaTeX titles, and my own commit history. No datasets or model weights were downloaded.</p></div>
+    <div class="method-step"><span class="card-num">ii.</span><h3>Extract</h3><p>About 300 rules turn imports and files into named skills, so every skill points at the file that uses it. Each repository was then read and labelled with its domains, its kind of work and its weight.</p></div>
+    <div class="method-step"><span class="card-num">iii.</span><h3>Score</h3><p id="methodScore">Each project adds weight × position × kind × commit depth to its domains. Expert needs a high score and at least two flagship projects in the domain; Advanced, Proficient and Familiar follow by score.</p></div>
+    <div class="method-step"><span class="card-num">iv.</span><h3>Protect</h3><p id="methodPrivacy">Private repositories count towards the scores but appear only as anonymised entries: no names, descriptions, links or file paths leave my machine.</p></div>
+  </div>
+  <p class="ex-updated" id="updated"></p>
+</section>
+
+<footer class="footer">
+  <div class="footer-row">
+    <span>© <span id="year"></span> Zia Ur Rehman</span>
+    <a href="index.html">Back to home ↑</a>
+  </div>
+</footer>
+
+<div class="ex-tip" id="tip" role="tooltip" hidden></div>
+
+<script src="data/expertise-data.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="script.js"></script>
+<script src="expertise.js"></script>
+</body>
+</html>

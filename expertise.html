@@ -50,7 +50,7 @@
     Each claim on this page points back to the work behind it.
   </p>
   <div class="ex-jump">
-    <a href="#domains">Domains</a><a href="#trajectory">Trajectory</a><a href="#map">Knowledge graph</a><a href="#evidence">Evidence</a><a href="#method">Method</a>
+    <a href="#domains">Domains</a><a href="#trajectory">Trajectory</a><a href="#map">Knowledge graph</a><a href="#evidence">Evidence</a>
   </div>
 </header>
 
@@ -163,21 +163,6 @@
     </table>
   </div>
   <button type="button" class="btn-ghost ev-more" id="evMore" hidden>Show all</button>
-</section>
-
-<!-- 06 Method -->
-<section class="section ex-section" id="method" aria-labelledby="methodTitle">
-  <div class="section-head">
-    <span class="section-num">06</span>
-    <h2 class="section-title" id="methodTitle">How this was built<span class="title-stop">.</span></h2>
-  </div>
-  <div class="method-grid">
-    <div class="method-step"><span class="card-num">i.</span><h3>Collect</h3><p>Every repository I own or collaborate on was read through the GitHub API: languages, README, dependency files, imports in code and notebooks, LaTeX titles, and my own commit history. No datasets or model weights were downloaded.</p></div>
-    <div class="method-step"><span class="card-num">ii.</span><h3>Extract</h3><p>About 300 rules turn imports and files into named skills, so every skill points at the file that uses it. Each repository was then read and labelled with its domains, its kind of work and its weight.</p></div>
-    <div class="method-step"><span class="card-num">iii.</span><h3>Score</h3><p id="methodScore">Each project adds weight × position × kind × commit depth to its domains. Expert needs a high score and at least two flagship projects in the domain; Advanced, Proficient and Familiar follow by score.</p></div>
-    <div class="method-step"><span class="card-num">iv.</span><h3>Protect</h3><p id="methodPrivacy">Private repositories count towards the scores but appear only as anonymised entries: no names, descriptions, links or file paths leave my machine.</p></div>
-  </div>
-  <p class="ex-updated" id="updated"></p>
 </section>
 
 <footer class="footer">

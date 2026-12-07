@@ -591,14 +591,6 @@
   document.getElementById("evMore").addEventListener("click", () => { evState.all = true; renderEvidence(); });
   renderEvidence();
 
-  // ------------------------------------------------------------ 06 method footnotes
-  const excluded = T.repos_analysed - T.projects;
-  document.getElementById("methodPrivacy").textContent = T.private
-    ? T.private + " of the " + T.projects + " projects live in private repositories. They count towards the scores but appear only as anonymised entries: no names, descriptions, links or file paths are published."
-    : "All projects shown come from public repositories.";
-  document.getElementById("updated").textContent = "Data generated " + genText + " · " + T.repos_analysed +
-    " repositories analysed · " + excluded + " excluded (empty, forks, or no commits of mine).";
-
   // redraw the column chart on resize
   let rt;
   window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(drawFieldChart, 150); });

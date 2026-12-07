@@ -229,14 +229,6 @@
   border-radius: var(--r-sm); background: var(--accent-soft); color: #1e4f99; white-space: nowrap; }
 .ev-more { margin-top: 1.2rem; cursor: pointer; background: none; font: inherit; }
 
-/* Method */
-.method-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1px; background: var(--line);
-  border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
-.method-step { background: var(--bg-elev); padding: 1.7rem 1.5rem; }
-.method-step h3 { font-family: var(--serif); font-weight: 400; font-size: 1.35rem; margin: 0.4rem 0 0.5rem; }
-.method-step p { color: var(--text-soft); font-size: 0.92rem; line-height: 1.65; }
-.ex-updated { font-family: var(--mono); font-size: 0.76rem; color: var(--ink-dim); margin-top: 1.2rem; }
-
 /* Tooltip */
 .ex-tip {
   position: fixed; z-index: 200; pointer-events: none; max-width: 300px;
